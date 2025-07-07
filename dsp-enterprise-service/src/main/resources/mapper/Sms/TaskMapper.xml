@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.inspur.dsp.direct.dao.sms.TaskMapper">
+
+    <resultMap id="BaseResultMap" type="com.inspur.dsp.direct.entity.sms.Task">
+            <id property="taskId" column="task_id" jdbcType="VARCHAR"/>
+            <result property="taskName" column="task_name" jdbcType="VARCHAR"/>
+            <result property="executionTimes" column="execution_times" jdbcType="OTHER"/>
+            <result property="taskDescription" column="task_description" jdbcType="VARCHAR"/>
+            <result property="creatorId" column="creator_id" jdbcType="VARCHAR"/>
+            <result property="creationTime" column="creation_time" jdbcType="TIMESTAMP"/>
+            <result property="modifierId" column="modifier_id" jdbcType="VARCHAR"/>
+            <result property="modificationTime" column="modification_time" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        task_id,task_name,execution_mode,
+        execution_times,task_description,creator_id,
+        creation_time,modifier_id,modification_time,
+    </sql>
+    <select id="list" resultType="com.inspur.dsp.direct.entity.sms.Task">
+        select * from task
+    </select>
+</mapper>

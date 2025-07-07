@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.inspur.dsp.direct.dao.sms.SmsSendEventMapper">
+
+    <resultMap id="BaseResultMap" type="com.inspur.dsp.direct.entity.sms.SmsSendEvent">
+            <id property="eventId" column="event_id" jdbcType="VARCHAR"/>
+            <result property="businessCode" column="business_code" jdbcType="VARCHAR"/>
+            <result property="reminderCategory" column="reminder_category" jdbcType="VARCHAR"/>
+            <result property="businessPrimaryKey" column="business_primary_key" jdbcType="VARCHAR"/>
+            <result property="currentStep" column="current_step" jdbcType="VARCHAR"/>
+            <result property="currentOperation" column="current_operation" jdbcType="VARCHAR"/>
+            <result property="operatorId" column="operator_id" jdbcType="VARCHAR"/>
+            <result property="operatorName" column="operator_name" jdbcType="VARCHAR"/>
+            <result property="operationTime" column="operation_time" jdbcType="TIMESTAMP"/>
+            <result property="processIdentifier" column="process_identifier" jdbcType="VARCHAR"/>
+             <result property="extendParms" column="extend_parms" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        event_id,business_code,reminder_category,
+        business_primary_key,current_step,current_operation,
+        operator_id,operator_name,operation_time,
+        process_identifier, extend_parms
+    </sql>
+
+</mapper>
