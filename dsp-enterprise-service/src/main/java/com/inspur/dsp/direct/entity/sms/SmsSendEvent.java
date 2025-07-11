@@ -73,6 +73,17 @@ public class SmsSendEvent implements Serializable {
      */
     private String extendParms;
 
+    /**
+     * 提醒人员类别：
+     * 0 省级业务部门
+     * 1 省级主管机构
+     * 2 部门业务司局
+     * 3 部门主管机构
+     * 同一个模板，多个提醒人员，可以以“,”隔开
+     */
+    private String roleType;
+
+
     @TableField(exist = false)
     private static final long serialVersionUID = 1L;
 

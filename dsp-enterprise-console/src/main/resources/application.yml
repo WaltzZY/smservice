@@ -1,7 +1,7 @@
 server:
   port: 10001
   servlet:
-    context-path: /enterprise
+    context-path: /smservice
   session-timeout: 7200
   session:
     tracking-modes: cookie
@@ -42,9 +42,9 @@ spring:
   datasource:
     type: com.zaxxer.hikari.HikariDataSource
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/text_message?useUnicode=true&characterEncoding=utf-8&allowMultiQueries=true
+    url: jdbc:mysql://10.110.26.121:3326/text_message?useUnicode=true&characterEncoding=utf-8&useSSL=false
     username: root
-    password: root
+    password: GuoJia2024GB?!
   flyway:
     baseline-on-migrate: true
     enabled: false
@@ -56,9 +56,9 @@ spring:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
   redis:
-    host: 192.168.150.124
-    password: leadnews
-    port: 6379
+    host: 10.110.26.187
+    password: GuoJia2024PT?!
+    port: 16379
   web:
     locale: zh_CN
 dubbo:
@@ -71,7 +71,7 @@ dubbo:
     payload: 104857600
     port: 20891
   registry:
-    address: 192.168.150.124:2181
+    address: 10.110.26.187:20001
     protocol: zookeeper
     timeout: 200000
   scan:

@@ -15,14 +15,15 @@
             <result property="operatorName" column="operator_name" jdbcType="VARCHAR"/>
             <result property="operationTime" column="operation_time" jdbcType="TIMESTAMP"/>
             <result property="processIdentifier" column="process_identifier" jdbcType="VARCHAR"/>
-            <result  property="status" column="status" jdbcType="VARCHAR"/>
+             <result property="extendParms" column="extend_parms" jdbcType="VARCHAR"/>
+             <result property="roleType" column="role_type" jdbcType="VARCHAR"/>
     </resultMap>
 
     <sql id="Base_Column_List">
         event_id,business_code,reminder_category,
         business_primary_key,current_step,current_operation,
         operator_id,operator_name,operation_time,
-        process_identifier, status
+        process_identifier, extend_parms
     </sql>
 
 </mapper>
