@@ -30,6 +30,11 @@ public class TaskRuleRelation implements Serializable {
      */
     private String ruleId;
 
+
+    private String executionOrder;
+
+
+
     @TableField(exist = false)
     private static final long serialVersionUID = 1L;
 

@@ -43,6 +43,7 @@ public class SmsRuleServiceImpl extends ServiceImpl<SmsRuleMapper, SmsRule> impl
             // 通过任务ID查找关联的规则
         LambdaQueryWrapper<TaskRuleRelation> objectLambdaQueryWrapper = new LambdaQueryWrapper<>();
         objectLambdaQueryWrapper.eq(TaskRuleRelation::getTaskId, task.getTaskId());
+        objectLambdaQueryWrapper.orderByAsc(TaskRuleRelation::getExecutionOrder);
         List<TaskRuleRelation> taskRuleRelations = taskRuleRelationService.list(objectLambdaQueryWrapper);
         for (TaskRuleRelation taskRuleRelation : taskRuleRelations) {
             // 获取规则
