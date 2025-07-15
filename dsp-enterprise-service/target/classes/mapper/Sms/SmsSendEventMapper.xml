@@ -16,7 +16,6 @@
             <result property="operationTime" column="operation_time" jdbcType="TIMESTAMP"/>
             <result property="processIdentifier" column="process_identifier" jdbcType="VARCHAR"/>
              <result property="extendParms" column="extend_parms" jdbcType="VARCHAR"/>
-             <result property="roleType" column="role_type" jdbcType="VARCHAR"/>
     </resultMap>
 
     <sql id="Base_Column_List">

@@ -13,7 +13,7 @@ import com.inspur.dsp.direct.entity.sms.SmsTemplate;
 public interface SmsTemplateMapper extends BaseMapper<SmsTemplate> {
 
 
-    SmsTemplate selectTemplateText(Integer messageTemplateId);
+    SmsTemplate selectTemplateText(String messageTemplateId);
 }
 
 

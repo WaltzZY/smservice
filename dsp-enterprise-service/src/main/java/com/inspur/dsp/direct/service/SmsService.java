@@ -29,7 +29,7 @@ public interface SmsService extends IService<Sms> {
     void addSms(SmsRule selectrule, Supervision supervisor);
 
 
-    void merge();
+    void merge(SmsRule selectrule);
 }
 
 

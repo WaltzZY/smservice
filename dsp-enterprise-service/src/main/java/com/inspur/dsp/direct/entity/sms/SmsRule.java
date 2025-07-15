@@ -49,7 +49,7 @@ public class SmsRule implements Serializable {
     /**
      * 关联的消息模板的 ID，关联到 sms_template 表的 template_id
      */
-    private Integer messageTemplateId;
+    private String messageTemplateId;
 
     /**
      * 业务的代码，用于标识与该规则相关的业务类型
@@ -95,6 +95,9 @@ public class SmsRule implements Serializable {
      * 时间集合
      */
     private String specificTime;
+
+    private String roleType;
+    private String url;
 
 
     @TableField(exist = false)

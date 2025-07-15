@@ -1,4 +1,5 @@
 package com.inspur.dsp.direct.service.Impl;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.inspur.dsp.direct.dao.sms.SmsSendEventMapper;
@@ -17,13 +18,13 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
-* @author 17074
-* @description 针对表【sms_send_event(用于存储由于业务活动发生，依据规则需要发送短信时，业务系统产生的表征业务活动的信息)】的数据库操作Service实现
-* @createDate 2025-05-22 14:39:19
-*/
+ * @author 17074
+ * @description 针对表【sms_send_event(用于存储由于业务活动发生，依据规则需要发送短信时，业务系统产生的表征业务活动的信息)】的数据库操作Service实现
+ * @createDate 2025-05-22 14:39:19
+ */
 @Service
 public class SmsSendEventServiceImpl extends ServiceImpl<SmsSendEventMapper, SmsSendEvent>
-    implements SmsSendEventService {
+        implements SmsSendEventService {
     private static final Logger logger = LoggerFactory.getLogger(SmsSendEventServiceImpl.class);
 
     @Resource
@@ -49,18 +50,22 @@ public class SmsSendEventServiceImpl extends ServiceImpl<SmsSendEventMapper, Sms
     @Override
     public void selectevent(SmsRule selectrule) {
         logger.info("Selecting events for rule: {}", selectrule);
-       // 根据获取的规则来查找事件
+        // 根据获取的规则来查找事件
         LambdaQueryWrapper<SmsSendEvent> SmsSendEventWrapper = new LambdaQueryWrapper<>();
         SmsSendEventWrapper.eq(SmsSendEvent::getBusinessCode, selectrule.getBusinessCode())
 //                            业务流程代码
-                           .eq(SmsSendEvent::getProcessIdentifier, selectrule.getProcessIdentifier())
+                .eq(SmsSendEvent::getProcessIdentifier, selectrule.getProcessIdentifier())
 //                             流程标识符
-                           .eq(SmsSendEvent::getCurrentStep, selectrule.getStep())
+                .eq(SmsSendEvent::getCurrentStep, selectrule.getStep())
 //                             业务环节
-                           .eq(SmsSendEvent::getReminderCategory,selectrule.getCategory());
+                .eq(SmsSendEvent::getReminderCategory, selectrule.getCategory())
 //                             提醒类别
+                .eq(SmsSendEvent::getRoleType, selectrule.getRoleType())
+
+                .eq(SmsSendEvent::getCurrentOperation, selectrule.getOperation());
+
         List<SmsSendEvent> smsSendEvents = smsSendEventMapper.selectList(SmsSendEventWrapper);
-        smsService.saveSms(selectrule,smsSendEvents);
+        smsService.saveSms(selectrule, smsSendEvents);
     }
 }
 

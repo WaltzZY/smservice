@@ -9,6 +9,7 @@ import com.inspur.dsp.direct.entity.sms.SmsSendEvent;
 import com.inspur.dsp.direct.entity.vo.RecipientInfo;
 import com.inspur.dsp.direct.entity.vo.Supervision;
 import com.inspur.dsp.direct.service.BusinessSystemApiClient;
+import com.sun.xml.internal.bind.v2.TODO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -25,18 +26,22 @@ public class BusinessSystemApiClientImpl implements BusinessSystemApiClient {
     private String governanceUrl;
 
     @Override
-    public List<RecipientInfo> getRecipientInfo(SmsSendEvent smsSendEvent, SmsRule selectrule) {
+    public List<RecipientInfo> getRecipientInfo(SmsSendEvent smsSendEvent , SmsRule selectrule ) {
         try {
             // 构建请求参数
             Map<String, Object> requestParams = new HashMap<>();
-            requestParams.put("smsSendEvent", smsSendEvent);
-            requestParams.put("smsRule", selectrule);
+            requestParams.put("businessPrimaryKey", smsSendEvent.getBusinessPrimaryKey());
+            requestParams.put("currentStep", smsSendEvent.getCurrentStep());
+            requestParams.put("currentOperation", smsSendEvent.getCurrentOperation());
+            requestParams.put("processIdentifier", smsSendEvent.getProcessIdentifier());
+            requestParams.put("extendParms", smsSendEvent.getExtendParms());
+            requestParams.put("roleType", smsSendEvent.getRoleType());
 
             // 将请求参数转换为JSON字符串
             String jsonRequest = JSON.toJSONString(requestParams);
 
             // 构建完整的API URL
-            String apiUrl = governanceUrl;
+            String apiUrl = selectrule.getUrl();
 
             // 调用HTTP客户端发送POST请求
             JSONArray response = HttpClient.httpPostMethods(apiUrl, jsonRequest);
@@ -46,7 +51,6 @@ public class BusinessSystemApiClientImpl implements BusinessSystemApiClient {
             if (response != null && !response.isEmpty()) {
                 System.err.println(response);
                 infos = JSON.parseArray(String.valueOf(response), RecipientInfo.class);
-
             }
             if (!infos.isEmpty()) {
                 return infos;

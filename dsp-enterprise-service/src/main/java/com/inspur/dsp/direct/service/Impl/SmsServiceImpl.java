@@ -10,7 +10,10 @@ import com.inspur.dsp.direct.entity.vo.RecipientInfo;
 import com.inspur.dsp.direct.entity.vo.Supervision;
 import com.inspur.dsp.direct.service.*;
 import com.inspur.dsp.direct.dao.sms.SmsMapper;
+import com.sun.xml.internal.bind.v2.TODO;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.text.ParseException;
@@ -19,6 +22,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static com.inspur.dsp.direct.util.CacheUtils.del;
+import static com.inspur.dsp.direct.util.CacheUtils.getCacheList;
 
 /**
  * @author 17074
@@ -81,49 +85,16 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
         }
 
     }
-
-    @Override
-    public void merge() {
-        // 1. 查询所有未发送、未合并的短信，按创建时间降序（最新的在前）
-        LambdaQueryWrapper<Sms> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(Sms::getIsSent, 0)
-                .eq(Sms::getIsMerged, 0)
-                .orderByDesc(Sms::getCreationTime); // 确保最新的一条在最前面
-
-        List<Sms> smsList = smsMapper.selectList(queryWrapper);
-
-// 2. 按 recipient_phone_number + reminder_category 分组
-        Map<String, List<Sms>> groupedSms = smsList.stream()
-                .collect(Collectors.groupingBy(
-                        sms -> sms.getRecipientPhoneNumber() + "_" + sms.getReminderCategory()
-                ));
-// 3. 遍历每个分组，保留第一条（最新的一条），其余的删除
-        groupedSms.forEach((key, smsGroup) -> {
-            if (smsGroup.size() > 1) {  // 如果有重复的
-                // 保留第一条（最新的一条）
-                Sms smsToKeep = smsGroup.get(0);
-                // 其余的删除
-                List<String> idsToDelete = smsGroup.stream()
-                        .skip(1)  // 跳过第一条
-                        .map(Sms::getSmsId)
-                        .collect(Collectors.toList());
-                if (!idsToDelete.isEmpty()) {
-                    smsMapper.deleteBatchIds(idsToDelete);  // 批量删除
-                }
-            }
-        });
-    }
-
     @Override
     public List<Sms> getDueSms(Date now) {
         try {
             LambdaQueryWrapper<Sms> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(Sms::getIsSent, 0);
-            wrapper.eq(Sms::getIsMerged, 0);
+            wrapper.eq(Sms::getIsSent, 0)
+                    .isNull(Sms::getIsMerged);
             List<Sms> list = list(wrapper);
             List<Sms> sms1 = new ArrayList<>();
             for (Sms sms : list) {
-                if ( sms.getSendTime().before(now)){
+                if ( sms.getSendTime().after(now)){
                     sms1.add(sms);
                 }
             }
@@ -148,7 +119,72 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
         sms.setIsMerged(0);
         sms.setSendTime(new Date());
         sms.setReminderCategory(supervisor.getReminderCategory());
+        sms.setProcessIdentifier(selectrule.getProcessIdentifier());
+        sms.setStep(selectrule.getStep());
+        sms.setOperation(selectrule.getOperation());
+    }
 
+    @Override
+    @Transactional
+    public void merge(SmsRule selectrule) {
+        // 1. 查询符合条件的未发送、未合并短信
+        LambdaQueryWrapper<Sms> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Sms::getBusinessCode, selectrule.getBusinessCode())
+                .eq(Sms::getOperation, selectrule.getOperation())
+                .eq(Sms::getProcessIdentifier, selectrule.getProcessIdentifier())
+                .eq(Sms::getStep, selectrule.getStep())
+                .eq(Sms::getIsSent, 0);
+        List<Sms> smsList = list(wrapper);
+
+        // 2. 按手机号、提醒类别和短信内容分组（根据业务需求调整分组条件）
+        Map<String, Map<String, List<Sms>>> groupedSms = smsList.stream()
+                .collect(Collectors.groupingBy(
+                        Sms::getRecipientPhoneNumber,
+                        Collectors.groupingBy(sms ->
+                                sms.getReminderCategory() + "|" + sms.getSmsContent()
+                        )
+                ));
+
+        // 3. 处理每组短信
+        for (Map.Entry<String, Map<String, List<Sms>>> phoneEntry : groupedSms.entrySet()) {
+            String phoneNumber = phoneEntry.getKey();
+
+            for (Map.Entry<String, List<Sms>> contentEntry : phoneEntry.getValue().entrySet()) {
+                List<Sms> sameSmsList = contentEntry.getValue();
+
+                // 如果只有一条记录，不需要合并
+                if (sameSmsList.size() <= 1) {
+                    continue;
+                }
+
+                // 4. 标记原记录为已合并
+                sameSmsList.forEach(sms -> {
+                    sms.setIsMerged(1);
+                    updateById(sms);
+                });
+
+                // 5. 创建合并后的新记录
+                Sms mergedSms = new Sms();
+                // 使用第一条记录作为基础
+                Sms firstSms = sameSmsList.get(0);
+
+                // 设置基本信息
+                mergedSms.setSmsId(UUID.randomUUID().toString());
+                mergedSms.setRecipientPhoneNumber(phoneNumber);
+                mergedSms.setRecipientName(firstSms.getRecipientName());
+                mergedSms.setCreationTime(new Date());
+                mergedSms.setAssociatedBusinessIdentifier(firstSms.getAssociatedBusinessIdentifier());
+                mergedSms.setBusinessCode(firstSms.getBusinessCode());
+                mergedSms.setSendTime(firstSms.getSendTime()); // 或根据业务规则调整
+                mergedSms.setReminderCategory(firstSms.getReminderCategory());
+                mergedSms.setProcessIdentifier(firstSms.getProcessIdentifier());
+                mergedSms.setStep(firstSms.getStep());
+                mergedSms.setOperation(firstSms.getOperation());
+                mergedSms.setIsSent(0);
+                mergedSms.setSmsContent(firstSms.getSmsContent());
+                save(mergedSms);
+            }
+        }
     }
 
     private Sms createSms(SmsSendEvent event, RecipientInfo info, SmsTemplate smsTemplate, SmsRule selectrule) {
@@ -164,12 +200,10 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
         sms.setIsMerged(0);
         sms.setSendTime(calculateSendTime(selectrule));
         sms.setReminderCategory(event.getReminderCategory());
-        delelteSmsSendEvent(event);
+        sms.setProcessIdentifier(selectrule.getProcessIdentifier());
+        sms.setStep(selectrule.getStep());
+        sms.setOperation(selectrule.getOperation());
         return sms;
-    }
-
-    private void delelteSmsSendEvent(SmsSendEvent event) {
-        smsSendEventService.removeById(event.getEventId());
     }
 
     // 计算发送时间的方法
@@ -190,27 +224,60 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
     }
 
     private Date calculateNextTimePoint(String specificTime) {
-        List<String> list = JSON.parseArray(specificTime, String.class);
-        Date date = new Date();
-        SimpleDateFormat fmt = new SimpleDateFormat("HH:mm:ss");
-        String nowStr = fmt.format(date);
-        // 现在时间
+        if (specificTime == null || specificTime.trim().isEmpty()) {
+            return null;
+        }
+
+        List<String> timeList;
         try {
-            Date now = fmt.parse(nowStr);
+            // 尝试解析为JSON数组
+            timeList = JSON.parseArray(specificTime, String.class);
+
+            // 如果是单值但被解析成空列表（如 "08:00:00" 被错误解析）
+            if (timeList.isEmpty() && !specificTime.startsWith("[")) {
+                timeList = Collections.singletonList(specificTime);
+            }
+        } catch (Exception e) {
+            // 如果不是合法JSON，尝试作为单个时间字符串处理
+            timeList = Collections.singletonList(specificTime);
+        }
+
+        if (timeList.isEmpty()) {
+            return null;
+        }
+
+        SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm:ss");
+        SimpleDateFormat fullFmt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        Date now = new Date();
+
+        try {
+            String nowStr = timeFmt.format(now);
+            Date nowTime = timeFmt.parse(nowStr);
             String closestTime = null;
             long minDiff = Long.MAX_VALUE;
-            for (String time : list) {
-                Date target = fmt.parse(time);
-                long diff = target.getTime() - now.getTime();
-                // 只考虑未来的时间
+
+            // 查找最接近的未来时间点
+            for (String time : timeList) {
+                Date targetTime = timeFmt.parse(time);
+                long diff = targetTime.getTime() - nowTime.getTime();
                 if (diff > 0 && diff < minDiff) {
                     minDiff = diff;
                     closestTime = time;
                 }
             }
-            SimpleDateFormat fullFmt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
-            String todayTimeStr = new SimpleDateFormat("yyyy-MM-dd").format(new Date()) + " " + closestTime;
-            return fullFmt.parse(todayTimeStr);
+
+            // 处理找不到未来时间的情况
+            if (closestTime == null) {
+                closestTime = timeList.get(0); // 取第一个时间
+                Calendar calendar = Calendar.getInstance();
+                calendar.add(Calendar.DAY_OF_YEAR, 1); // 跳到明天
+                String nextDay = new SimpleDateFormat("yyyy-MM-dd").format(calendar.getTime());
+                return fullFmt.parse(nextDay + " " + closestTime);
+            } else {
+                // 返回当天的时间
+                String today = new SimpleDateFormat("yyyy-MM-dd").format(now);
+                return fullFmt.parse(today + " " + closestTime);
+            }
         } catch (ParseException e) {
             e.printStackTrace();
             return null;

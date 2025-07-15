@@ -11,5 +11,5 @@ import com.inspur.dsp.direct.entity.sms.SmsTemplate;
 */
 public interface SmsTemplateService extends IService<SmsTemplate> {
 
-    SmsTemplate selectTemplateText(Integer messageTemplateId);
+    SmsTemplate selectTemplateText(String messageTemplateId);
 }

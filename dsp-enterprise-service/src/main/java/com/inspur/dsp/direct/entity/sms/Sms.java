@@ -70,9 +70,6 @@ public class Sms implements Serializable {
      * 提醒的类别，限定为待办提醒类或流程相关者通知类
      */
     private Object reminderCategory;
-
-
-
     /**
      * 步骤
      */

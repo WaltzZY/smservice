@@ -21,7 +21,7 @@ public class SmsTemplateServiceImpl extends ServiceImpl<SmsTemplateMapper, SmsTe
     private SmsTemplateMapper smsTemplateMapper;
 
     @Override
-    public SmsTemplate selectTemplateText(Integer messageTemplateId) {
+    public SmsTemplate selectTemplateText(String messageTemplateId) {
 //      根据规则来获取短信模板
         SmsTemplate smsTemplate = smsTemplateMapper.selectTemplateText(messageTemplateId);
         return smsTemplate;
