@@ -46,7 +46,6 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
 
     @Override
     public void saveSms(SmsRule selectrule, List<SmsSendEvent> smsSendEvents) {
-        // 从外部获取参数
 
         // 根据规则获取短信模板
         SmsTemplate smsTemplate = smsTemplateService.selectTemplateText(selectrule.getMessageTemplateId());
@@ -186,6 +185,67 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
             }
         }
     }
+
+    @Override
+    @Transactional
+    public void merge2(SmsRule selectrule) {
+        // 1. 查询符合条件的未发送、未合并短信
+        LambdaQueryWrapper<Sms> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Sms::getBusinessCode, selectrule.getBusinessCode())
+                .eq(Sms::getIsSent, 0);
+        List<Sms> smsList = list(wrapper);
+
+        // 2. 按手机号、提醒类别和短信内容分组（根据业务需求调整分组条件）
+        Map<String, Map<String, List<Sms>>> groupedSms = smsList.stream()
+                .collect(Collectors.groupingBy(
+                        Sms::getRecipientPhoneNumber,
+                        Collectors.groupingBy(sms ->
+                                sms.getReminderCategory() + "|" + sms.getSmsContent()
+                        )
+                ));
+
+        // 3. 处理每组短信
+        for (Map.Entry<String, Map<String, List<Sms>>> phoneEntry : groupedSms.entrySet()) {
+            String phoneNumber = phoneEntry.getKey();
+
+            for (Map.Entry<String, List<Sms>> contentEntry : phoneEntry.getValue().entrySet()) {
+                List<Sms> sameSmsList = contentEntry.getValue();
+
+                // 如果只有一条记录，不需要合并
+                if (sameSmsList.size() <= 1) {
+                    continue;
+                }
+
+                // 4. 标记原记录为已合并
+                sameSmsList.forEach(sms -> {
+                    sms.setIsMerged(1);
+                    updateById(sms);
+                });
+
+                // 5. 创建合并后的新记录
+                Sms mergedSms = new Sms();
+                // 使用第一条记录作为基础
+                Sms firstSms = sameSmsList.get(0);
+
+                // 设置基本信息
+                mergedSms.setSmsId(UUID.randomUUID().toString());
+                mergedSms.setRecipientPhoneNumber(phoneNumber);
+                mergedSms.setRecipientName(firstSms.getRecipientName());
+                mergedSms.setCreationTime(new Date());
+                mergedSms.setAssociatedBusinessIdentifier(firstSms.getAssociatedBusinessIdentifier());
+                mergedSms.setBusinessCode(firstSms.getBusinessCode());
+                mergedSms.setSendTime(firstSms.getSendTime()); // 或根据业务规则调整
+                mergedSms.setReminderCategory(firstSms.getReminderCategory());
+                mergedSms.setProcessIdentifier(firstSms.getProcessIdentifier());
+                mergedSms.setStep(firstSms.getStep());
+                mergedSms.setOperation(firstSms.getOperation());
+                mergedSms.setIsSent(0);
+                mergedSms.setSmsContent(firstSms.getSmsContent());
+                save(mergedSms);
+            }
+        }
+    }
+
 
     private Sms createSms(SmsSendEvent event, RecipientInfo info, SmsTemplate smsTemplate, SmsRule selectrule) {
         Sms sms = new Sms();

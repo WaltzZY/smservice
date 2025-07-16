@@ -98,4 +98,6 @@ public class SmsTaskScheduler {
         }
     }
 
+    public void scheduleSms2() {
+    }
 }
