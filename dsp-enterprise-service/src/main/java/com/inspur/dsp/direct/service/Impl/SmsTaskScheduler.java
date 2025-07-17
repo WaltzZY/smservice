@@ -3,6 +3,7 @@ package com.inspur.dsp.direct.service.Impl;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.inspur.dsp.direct.common.HttpClient;
 import com.inspur.dsp.direct.entity.sms.Sms;
 import com.inspur.dsp.direct.entity.sms.SmsSendRecord;
@@ -16,12 +17,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
 
 import javax.annotation.Resource;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
+
+
 
 /**
  * 短信任务调度器
@@ -38,6 +43,7 @@ public class SmsTaskScheduler {
     private SmsService smsService;
     @Resource
     private SmsSendRecordService smsSendRecordService;
+    private static final Logger log = LoggerFactory.getLogger(SmsTaskScheduler.class);
 
     //调度任务
     @Scheduled(cron = "0 * * * * ?")
@@ -62,22 +68,74 @@ public class SmsTaskScheduler {
         }
     }
 //调度短信
-    public void scheduleSms() {
-            Date now = new Date();
-        List<Sms> dueSms = smsService.getDueSms(now);
-        for (Sms sms : dueSms) {
-            try {
-                // 发送短信
-                Boolean result = sendSms(sms);
-                if (result) {
-                    // 更新短信状态为已发送
-                    sms.setIsSent(1);
-                    smsService.updateById(sms);
-                    smsSendRecordService.addRecord(sms);
-                }
-            } catch (Exception e) {
-                logger.error("发送短信失败: {}", sms.getSmsId(), e);
+
+    @Transactional(rollbackFor = Exception.class)
+    public void executeSmsSchedule() {
+        try {
+            // 1. 获取待发送短信列表
+            List<Sms> smsToSend = scheduleSms();
+            log.info("开始处理{}条待发送短信", smsToSend.size());
+
+            // 2. 发送短信并处理结果
+            for (Sms sms : smsToSend) {
+                processSmsSending(sms);
             }
+
+        } catch (Exception e) {
+            log.error("短信调度执行失败", e);
+            throw new RuntimeException("获取待发送短信失败", e);
+        }
+    }
+
+    /**
+     * 获取待发送短信列表（原有方法优化）
+     */
+    public List<Sms> scheduleSms() {
+        try {
+            Date now = new Date();
+            log.info("开始查询待发送短信，当前时间：{}", now);
+
+            // 使用更高效的查询方式，直接在数据库层面过滤
+            LambdaQueryWrapper<Sms> wrapper = new LambdaQueryWrapper<>(Sms.class);
+            wrapper.eq(Sms::getIsSent, 0)
+                    .isNull(Sms::getIsMerged)
+                    .le(Sms::getSendTime, now); // 添加时间条件减少内存计算
+
+            List<Sms> smsList = smsService.list(wrapper);
+            log.info("查询到{}条符合条件的短信", smsList.size());
+            return smsList;
+
+        } catch (Exception e) {
+            log.error("获取待发送短信失败", e);
+            throw new RuntimeException("获取待发送短信失败", e);
+        }
+    }
+
+    /**
+     * 处理单条短信发送
+     */
+    private void processSmsSending(Sms sms) {
+        try {
+            log.debug("开始发送短信[ID={}]，接收人：{}", sms.getSmsId(), sms.getRecipientPhoneNumber());
+
+            // 1. 发送短信
+            boolean sendResult = sendSms(sms);
+            if (!sendResult) {
+                log.warn("短信[ID={}]发送失败", sms.getSmsId());
+                return;
+            }
+
+            // 2. 更新短信状态
+            sms.setIsSent(1);
+            smsService.updateById(sms);
+
+            // 3. 记录发送日志
+            smsSendRecordService.addRecord(sms);
+            log.info("短信[ID={}]发送成功并已记录", sms.getSmsId());
+
+        } catch (Exception e) {
+            log.error("处理短信[ID={}]时发生异常", sms.getSmsId(), e);
+            // 可以添加重试逻辑或错误记录
         }
     }
 

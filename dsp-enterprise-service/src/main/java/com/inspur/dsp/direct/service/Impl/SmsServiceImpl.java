@@ -4,6 +4,7 @@ package com.inspur.dsp.direct.service.Impl;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.inspur.dsp.direct.entity.sms.*;
 import com.inspur.dsp.direct.entity.vo.RecipientInfo;
@@ -66,8 +67,6 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
             List<RecipientInfo> recipients = entry.getValue();
 
 
-
-
             // 批量创建短信
             List<Sms> smsList = new ArrayList<>();
             for (RecipientInfo info : recipients) {
@@ -84,6 +83,7 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
         }
 
     }
+
     @Override
     public List<Sms> getDueSms(Date now) {
         try {
@@ -93,7 +93,7 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
             List<Sms> list = list(wrapper);
             List<Sms> sms1 = new ArrayList<>();
             for (Sms sms : list) {
-                if ( sms.getSendTime().after(now)){
+                if (sms.getSendTime() != null && (sms.getSendTime().before(now) || sms.getSendTime().equals(now))) {
                     sms1.add(sms);
                 }
             }
@@ -151,10 +151,6 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
             for (Map.Entry<String, List<Sms>> contentEntry : phoneEntry.getValue().entrySet()) {
                 List<Sms> sameSmsList = contentEntry.getValue();
 
-                // 如果只有一条记录，不需要合并
-                if (sameSmsList.size() <= 1) {
-                    continue;
-                }
 
                 // 4. 标记原记录为已合并
                 sameSmsList.forEach(sms -> {
@@ -211,11 +207,6 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
             for (Map.Entry<String, List<Sms>> contentEntry : phoneEntry.getValue().entrySet()) {
                 List<Sms> sameSmsList = contentEntry.getValue();
 
-                // 如果只有一条记录，不需要合并
-                if (sameSmsList.size() <= 1) {
-                    continue;
-                }
-
                 // 4. 标记原记录为已合并
                 sameSmsList.forEach(sms -> {
                     sms.setIsMerged(1);
@@ -246,6 +237,70 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
         }
     }
 
+
+    @Override
+    @Transactional
+    public void merge3(SmsRule selectrule) {
+        // 1. 查询符合条件的未发送、未合并短信
+        LambdaQueryWrapper<Sms> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Sms::getBusinessCode, selectrule.getBusinessCode())
+                .eq(Sms::getOperation, selectrule.getOperation())
+                .eq(Sms::getIsSent, 0);
+
+// 1. 拆分 selectrule.getProcessIdentifier()，假设用逗号分隔
+        String processIdentifiers = selectrule.getProcessIdentifier();
+        if (StringUtils.isNotBlank(processIdentifiers)) {
+            List<String> identifierList = Arrays.asList(processIdentifiers.split(","));
+            // 2. 使用 in 条件查询，只要 Sms.processIdentifier 等于 identifierList 中的任意一个即可
+            wrapper.in(Sms::getProcessIdentifier, identifierList);
+        }
+
+        List<Sms> smsList = list(wrapper);
+        // 2. 按手机号、提醒类别和短信内容分组（根据业务需求调整分组条件）
+        Map<String, Map<String, List<Sms>>> groupedSms = smsList.stream()
+                .collect(Collectors.groupingBy(
+                        Sms::getRecipientPhoneNumber,
+                        Collectors.groupingBy(sms ->
+                                sms.getReminderCategory() + "|" + sms.getSmsContent()
+                        )
+                ));
+
+        // 3. 处理每组短信
+        for (Map.Entry<String, Map<String, List<Sms>>> phoneEntry : groupedSms.entrySet()) {
+            String phoneNumber = phoneEntry.getKey();
+
+            for (Map.Entry<String, List<Sms>> contentEntry : phoneEntry.getValue().entrySet()) {
+                List<Sms> sameSmsList = contentEntry.getValue();
+
+                // 4. 标记原记录为已合并
+                sameSmsList.forEach(sms -> {
+                    sms.setIsMerged(1);
+                    updateById(sms);
+                });
+
+                // 5. 创建合并后的新记录
+                Sms mergedSms = new Sms();
+                // 使用第一条记录作为基础
+                Sms firstSms = sameSmsList.get(0);
+
+                // 设置基本信息
+                mergedSms.setSmsId(UUID.randomUUID().toString());
+                mergedSms.setRecipientPhoneNumber(phoneNumber);
+                mergedSms.setRecipientName(firstSms.getRecipientName());
+                mergedSms.setCreationTime(new Date());
+                mergedSms.setAssociatedBusinessIdentifier(firstSms.getAssociatedBusinessIdentifier());
+                mergedSms.setBusinessCode(firstSms.getBusinessCode());
+                mergedSms.setSendTime(firstSms.getSendTime()); // 或根据业务规则调整
+                mergedSms.setReminderCategory(firstSms.getReminderCategory());
+                mergedSms.setProcessIdentifier(firstSms.getProcessIdentifier());
+                mergedSms.setStep(firstSms.getStep());
+                mergedSms.setOperation(firstSms.getOperation());
+                mergedSms.setIsSent(0);
+                mergedSms.setSmsContent(firstSms.getSmsContent());
+                save(mergedSms);
+            }
+        }
+    }
 
     private Sms createSms(SmsSendEvent event, RecipientInfo info, SmsTemplate smsTemplate, SmsRule selectrule) {
         Sms sms = new Sms();
@@ -288,17 +343,14 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
             return null;
         }
 
+        // 解析时间列表（支持JSON或单值）
         List<String> timeList;
         try {
-            // 尝试解析为JSON数组
             timeList = JSON.parseArray(specificTime, String.class);
-
-            // 如果是单值但被解析成空列表（如 "08:00:00" 被错误解析）
             if (timeList.isEmpty() && !specificTime.startsWith("[")) {
                 timeList = Collections.singletonList(specificTime);
             }
         } catch (Exception e) {
-            // 如果不是合法JSON，尝试作为单个时间字符串处理
             timeList = Collections.singletonList(specificTime);
         }
 
@@ -307,47 +359,39 @@ public class SmsServiceImpl extends ServiceImpl<SmsMapper, Sms>
         }
 
         SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm:ss");
-        SimpleDateFormat fullFmt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
         Date now = new Date();
 
         try {
             String nowStr = timeFmt.format(now);
             Date nowTime = timeFmt.parse(nowStr);
-            String closestTime = null;
+            String closestPastTime = null;
             long minDiff = Long.MAX_VALUE;
 
-            // 查找最接近的未来时间点
+            // 查找最近的过去时间点
             for (String time : timeList) {
                 Date targetTime = timeFmt.parse(time);
-                long diff = targetTime.getTime() - nowTime.getTime();
-                if (diff > 0 && diff < minDiff) {
+                long diff = nowTime.getTime() - targetTime.getTime(); // 计算当前时间与目标时间的差值
+                if (diff >= 0 && diff < minDiff) {  // 仅保留过去的最近时间（包含等于）
                     minDiff = diff;
-                    closestTime = time;
+                    closestPastTime = time;
                 }
             }
 
-            // 处理找不到未来时间的情况
-            if (closestTime == null) {
-                closestTime = timeList.get(0); // 取第一个时间
-                Calendar calendar = Calendar.getInstance();
-                calendar.add(Calendar.DAY_OF_YEAR, 1); // 跳到明天
-                String nextDay = new SimpleDateFormat("yyyy-MM-dd").format(calendar.getTime());
-                return fullFmt.parse(nextDay + " " + closestTime);
-            } else {
-                // 返回当天的时间
-                String today = new SimpleDateFormat("yyyy-MM-dd").format(now);
-                return fullFmt.parse(today + " " + closestTime);
-            }
+            // 返回最近的过去时间（不跳到明天）
+            return closestPastTime != null ?
+                    new SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
+                            .parse(new SimpleDateFormat("yyyy-MM-dd").format(now) + " " + closestPastTime) :
+                    null;
         } catch (ParseException e) {
             e.printStackTrace();
             return null;
         }
     }
+    }
 
 
 
 
-}
 
 
 

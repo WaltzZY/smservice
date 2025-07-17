@@ -69,17 +69,15 @@ public class SmsRuleServiceImpl extends ServiceImpl<SmsRuleMapper, SmsRule> impl
                     smsService.addSms(selectrule, supervisor);
                     break;
                 case CATEGORY_MERGE:
-                    if ("M0001".equals(selectrule.getRuleCode())) {
-                        // M0001 规则的特殊处理
-                        smsService.merge(selectrule);
-                    } else if (selectrule.getProcessIdentifier().isEmpty() || selectrule.getStep().isEmpty() || selectrule.getOperation().isEmpty()) {
+                    if (selectrule.getStep().isEmpty()) {
                         // M0002 规则的特殊处理
-                        smsService.merge2(selectrule);
+                        smsService.merge3(selectrule);
+                    } else {
+                        smsService.merge(selectrule);
                     }
-
                     break;
                 case CATEGORY_SEND:
-                    smsTaskScheduler.scheduleSms();
+                    smsTaskScheduler.executeSmsSchedule();
                     break;
                 default:
                     break;

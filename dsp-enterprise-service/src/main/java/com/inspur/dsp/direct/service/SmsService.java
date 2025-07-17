@@ -32,6 +32,8 @@ public interface SmsService extends IService<Sms> {
     void merge(SmsRule selectrule);
 
     void merge2(SmsRule selectrule);
+
+    void merge3(SmsRule selectrule);
 }
 
 
