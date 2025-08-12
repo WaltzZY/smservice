@@ -56,6 +56,12 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- 国办短信sdk, 导入方式为本地安装 -->
+            <dependency>
+                <groupId>gov.zwfw.iam</groupId>
+                <artifactId>gov-iam</artifactId>
+                <version>1.1.0.4</version>
+            </dependency>
             <dependency>
                 <groupId>com.baomidou</groupId>
                 <artifactId>mybatis-plus-boot-starter</artifactId>

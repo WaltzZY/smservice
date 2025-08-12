@@ -1,4 +1,5 @@
 package com.inspur.dsp.direct.dao.sms;
+import java.util.Collection;
 
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
@@ -15,6 +16,9 @@ import java.util.Map;
 * @Entity sms.sms.SmsSendEvent
 */
 public interface SmsSendEventMapper extends BaseMapper<SmsSendEvent> {
+
+
+    List<SmsSendEvent> selectAllByEventIdIn(@Param("eventIdCollection")Collection<String> eventIdCollection);
 
 }
 

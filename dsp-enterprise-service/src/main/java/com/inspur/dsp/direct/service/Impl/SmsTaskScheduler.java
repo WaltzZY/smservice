@@ -5,6 +5,7 @@ import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.inspur.dsp.direct.common.HttpClient;
+import com.inspur.dsp.direct.entity.bo.SmsSdkRequest;
 import com.inspur.dsp.direct.entity.sms.Sms;
 import com.inspur.dsp.direct.entity.sms.SmsSendRecord;
 import com.inspur.dsp.direct.entity.sms.Task;
@@ -12,12 +13,15 @@ import com.inspur.dsp.direct.service.SmsRuleService;
 import com.inspur.dsp.direct.service.SmsSendRecordService;
 import com.inspur.dsp.direct.service.SmsService;
 import com.inspur.dsp.direct.service.TaskService;
+import com.inspur.dsp.direct.service.smsSdkService.SmsSdkService;
+import gov.zwfw.iam.sms.response.SmsResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 
 import javax.annotation.Resource;
@@ -43,6 +47,9 @@ public class SmsTaskScheduler {
     private SmsService smsService;
     @Resource
     private SmsSendRecordService smsSendRecordService;
+    @Resource
+    private SmsSdkService smsSdkService;
+
     private static final Logger log = LoggerFactory.getLogger(SmsTaskScheduler.class);
 
     //调度任务
@@ -67,8 +74,8 @@ public class SmsTaskScheduler {
             logger.error("任务调度执行失败", e);
         }
     }
-//调度短信
 
+    //调度短信
     @Transactional(rollbackFor = Exception.class)
     public void executeSmsSchedule() {
         try {
@@ -118,12 +125,17 @@ public class SmsTaskScheduler {
         try {
             log.debug("开始发送短信[ID={}]，接收人：{}", sms.getSmsId(), sms.getRecipientPhoneNumber());
 
-            // 1. 发送短信
-            boolean sendResult = sendSms(sms);
-            if (!sendResult) {
-                log.warn("短信[ID={}]发送失败", sms.getSmsId());
-                return;
-            }
+            // 1. 发送短信 TODO 测试环境日志代替,正式环境放开代码
+            log.info("短信发送成功日志,代替测试环境发送短信成功:{}", sms);
+//            SmsSdkRequest smsSdkRequest = new SmsSdkRequest();
+//            smsSdkRequest.setMobile(sms.getRecipientPhoneNumber());
+//            smsSdkRequest.setContent(sms.getSmsContent());
+//            SmsResult smsResult = smsSdkService.sendSms(smsSdkRequest);
+//            String resultData = smsResult.getResultData();
+//            if (!StringUtils.hasText(resultData)) {
+//                log.warn("短信[ID={}]发送失败", sms.getSmsId());
+//                return;
+//            }
 
             // 2. 更新短信状态
             sms.setIsSent(1);

@@ -110,3 +110,10 @@ governance:
   url: http://localhost:8888/api/recipients
 SendSms:
   url: http://localhost:8888/api/sendSms
+gov:
+  iam:
+    # 接口服务地址
+    service-address: http://172.16.2.164:8050/tacs-agent-web
+    # 证书地址 默认为resources下的tacs.cer
+    certificate-address: /Users/linkai/Desktop/用户体系/05-对接资料
+    sms-biz-code: 10001
