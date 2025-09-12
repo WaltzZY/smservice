@@ -9,16 +9,16 @@
         <version>2.6.7</version>
     </parent>
 
-    <groupId>com.inspur.dsp.enterprise</groupId>
-    <artifactId>dsp-enterprise-server</artifactId>
+    <groupId>com.inspur.dsp.smsservice</groupId>
+    <artifactId>dsp-smsservice-server</artifactId>
     <version>1.0.0</version>
     <packaging>pom</packaging>
     <url>http://maven.apache.org</url>
 
     <modules>
-        <module>dsp-enterprise-common</module>
-        <module>dsp-enterprise-console</module>
-        <module>dsp-enterprise-service</module>
+        <module>dsp-smsservice-common</module>
+        <module>dsp-smsservice-console</module>
+        <module>dsp-smsservice-service</module>
     </modules>
 
     <properties>
